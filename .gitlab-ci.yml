@@ -22,8 +22,6 @@ test:
   rules:
     - if: '$CI_COMMIT_TAG == null'
       when: always
-  tags:
-    - python
 
 deploy-pypi:
   stage: deploy
@@ -40,5 +38,3 @@ deploy-pypi:
   rules:
     - if: $CI_COMMIT_TAG
       when: on_success
-  tags:
-    - python
