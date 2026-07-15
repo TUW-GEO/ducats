@@ -4,10 +4,6 @@
 # GitLab PyPI package registry. Other projects (e.g. eumdac-store) then
 # `uv pip install ducat` from the group PyPI index (see their
 # ci/add-pypi-indices.sh).
-#
-# Publishing is tag-driven — the GitLab PyPI registry refuses to overwrite an
-# existing version. To release: bump `version` in pyproject.toml, commit, then
-#   git tag v0.1.1 && git push origin v0.1.1
 
 stages:
   - test
@@ -26,6 +22,8 @@ test:
 deploy-pypi:
   stage: deploy
   image: python:latest
+  variables:
+    GIT_DEPTH: 0
   before_script:
     - pip install --no-cache-dir uv twine
   script:
