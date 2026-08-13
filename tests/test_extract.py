@@ -2,6 +2,7 @@ from datetime import datetime
 from pathlib import Path
 
 import duckdb
+import pytest
 
 from ducat.extract import PythonExtractor, RegexExtractor
 
@@ -35,6 +36,23 @@ def test_regex_extractor_items_shape_without_group_cols(tmp_path: Path):
     ).build_relation(con, str(tmp_path), "*.dat")
 
     _assert_items_shape(con, ["file", "start_ts", "end_ts"])
+
+
+def test_regex_extractor_end_optional_defaults_to_start(tmp_path: Path):
+    (tmp_path / "scene_20260101095743.dat").write_text("x")
+    con = duckdb.connect()
+    RegexExtractor(
+        pattern=r"scene_(?P<start>\d{14})\.dat$",
+    ).build_relation(con, str(tmp_path), "*.dat")
+
+    _assert_items_shape(con, ["file", "start_ts", "end_ts"])
+    row = con.execute("SELECT start_ts, end_ts FROM items").fetchone()
+    assert row == (datetime(2026, 1, 1, 9, 57, 43), datetime(2026, 1, 1, 9, 57, 43))
+
+
+def test_regex_extractor_requires_start_group(tmp_path: Path):
+    with pytest.raises(ValueError, match="start"):
+        RegexExtractor(pattern=r"widget_(?P<end>\d{14})\.dat$")
 
 
 def test_python_extractor_items_shape(tmp_path: Path):

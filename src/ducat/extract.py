@@ -18,25 +18,28 @@ class RegexExtractor:
 
     def __post_init__(self) -> None:
         groupindex = re.compile(self.pattern).groupindex
-        missing = [n for n in ("start", "end") if n not in groupindex]
-        if missing:
-            raise ValueError(
-                f"pattern must define named groups (?P<start>...) and (?P<end>...); missing: {missing}"
-            )
+        if "start" not in groupindex:
+            raise ValueError("pattern must define a named group (?P<start>...)")
         object.__setattr__(self, "_groupindex", groupindex)
 
     def build_relation(self, con: duckdb.DuckDBPyConnection, base_dir: str, glob: str) -> None:
-        temporal = ("start", "end")
         group_exprs = [
             f"regexp_extract(file, '{self.pattern}', {idx}) AS {name}"
             for name, idx in self._groupindex.items()
-            if name not in temporal
+            if name not in ("start", "end")
         ]
+        start_expr = f"regexp_extract(file, '{self.pattern}', {self._groupindex['start']})"
+        end_idx = self._groupindex.get("end")
+        end_expr = (
+            start_expr
+            if end_idx is None
+            else f"regexp_extract(file, '{self.pattern}', {end_idx})"
+        )
         select_cols = ", ".join([
             "file",
             *group_exprs,
-            f"strptime(regexp_extract(file, '{self.pattern}', {self._groupindex['start']}), '{self.ts_format}') AS start_ts",
-            f"strptime(regexp_extract(file, '{self.pattern}', {self._groupindex['end']}), '{self.ts_format}') AS end_ts",
+            f"strptime({start_expr}, '{self.ts_format}') AS start_ts",
+            f"strptime({end_expr}, '{self.ts_format}') AS end_ts",
         ])
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE items AS
