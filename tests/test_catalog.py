@@ -11,12 +11,8 @@ def _make_product(data_dir: Path) -> ProductConfig:
         base_dir=str(data_dir),
         glob="*.dat",
         extractor=RegexExtractor(
-            pattern=r"widget_(\d{14})_(\d{14})\.dat$",
-            group_cols={},
-            start_group=1,
-            end_group=2,
+            pattern=r"widget_(?P<start>\d{14})_(?P<end>\d{14})\.dat$",
         ),
-        group_cols=[],
     )
 
 

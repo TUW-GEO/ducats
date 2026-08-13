@@ -13,7 +13,6 @@ class ProductConfig:
     base_dir: str
     glob: str
     extractor: Extractor
-    group_cols: list[str]
 
 
 def register_product(config: ProductConfig) -> ProductConfig:

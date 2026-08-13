@@ -19,10 +19,7 @@ def test_regex_extractor_items_shape_with_group_cols(tmp_path: Path):
     (tmp_path / "product_M02_12.5km_20260323190000_20260323195959.nc").write_text("x")
     con = duckdb.connect()
     RegexExtractor(
-        pattern=r"product_(M\d{2})_([\d.]+)km_(\d{14})_(\d{14})\.nc$",
-        group_cols={"sat": 1, "res": 2},
-        start_group=3,
-        end_group=4,
+        pattern=r"product_(?P<sat>M\d{2})_(?P<res>[\d.]+)km_(?P<start>\d{14})_(?P<end>\d{14})\.nc$",
     ).build_relation(con, str(tmp_path), "*.nc")
 
     _assert_items_shape(con, ["file", "sat", "res", "start_ts", "end_ts"])
@@ -34,10 +31,7 @@ def test_regex_extractor_items_shape_without_group_cols(tmp_path: Path):
     (tmp_path / "widget_20260101000000_20260101005959.dat").write_text("x")
     con = duckdb.connect()
     RegexExtractor(
-        pattern=r"widget_(\d{14})_(\d{14})\.dat$",
-        group_cols={},
-        start_group=1,
-        end_group=2,
+        pattern=r"widget_(?P<start>\d{14})_(?P<end>\d{14})\.dat$",
     ).build_relation(con, str(tmp_path), "*.dat")
 
     _assert_items_shape(con, ["file", "start_ts", "end_ts"])

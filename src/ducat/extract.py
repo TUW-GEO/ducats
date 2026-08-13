@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
@@ -13,21 +14,29 @@ class Extractor(Protocol):
 @dataclass(frozen=True)
 class RegexExtractor:
     pattern: str
-    group_cols: dict[str, int]
-    start_group: int
-    end_group: int
     ts_format: str = "%Y%m%d%H%M%S"
 
+    def __post_init__(self) -> None:
+        groupindex = re.compile(self.pattern).groupindex
+        missing = [n for n in ("start", "end") if n not in groupindex]
+        if missing:
+            raise ValueError(
+                f"pattern must define named groups (?P<start>...) and (?P<end>...); missing: {missing}"
+            )
+        object.__setattr__(self, "_groupindex", groupindex)
+
     def build_relation(self, con: duckdb.DuckDBPyConnection, base_dir: str, glob: str) -> None:
+        temporal = ("start", "end")
         group_exprs = [
             f"regexp_extract(file, '{self.pattern}', {idx}) AS {name}"
-            for name, idx in self.group_cols.items()
+            for name, idx in self._groupindex.items()
+            if name not in temporal
         ]
         select_cols = ", ".join([
             "file",
             *group_exprs,
-            f"strptime(regexp_extract(file, '{self.pattern}', {self.start_group}), '{self.ts_format}') AS start_ts",
-            f"strptime(regexp_extract(file, '{self.pattern}', {self.end_group}), '{self.ts_format}') AS end_ts",
+            f"strptime(regexp_extract(file, '{self.pattern}', {self._groupindex['start']}), '{self.ts_format}') AS start_ts",
+            f"strptime(regexp_extract(file, '{self.pattern}', {self._groupindex['end']}), '{self.ts_format}') AS end_ts",
         ])
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE items AS
