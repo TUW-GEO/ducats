@@ -38,7 +38,7 @@ def test_regex_extractor_items_shape_without_group_cols(tmp_path: Path):
     _assert_items_shape(con, ["file", "start_ts", "end_ts"])
 
 
-def test_regex_extractor_end_optional_defaults_to_start(tmp_path: Path):
+def test_regex_extractor_end_optional_is_null(tmp_path: Path):
     (tmp_path / "scene_20260101095743.dat").write_text("x")
     con = duckdb.connect()
     RegexExtractor(
@@ -47,7 +47,7 @@ def test_regex_extractor_end_optional_defaults_to_start(tmp_path: Path):
 
     _assert_items_shape(con, ["file", "start_ts", "end_ts"])
     row = con.execute("SELECT start_ts, end_ts FROM items").fetchone()
-    assert row == (datetime(2026, 1, 1, 9, 57, 43), datetime(2026, 1, 1, 9, 57, 43))
+    assert row == (datetime(2026, 1, 1, 9, 57, 43), None)
 
 
 def test_regex_extractor_requires_start_group(tmp_path: Path):

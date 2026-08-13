@@ -100,3 +100,17 @@ def test_find_contiguity_gaps_groups_independently(con):
     by_group = {r.group: r for r in reports}
     assert len(by_group[("sat1",)].breaks) == 0
     assert len(by_group[("sat2",)].breaks) == 1
+
+
+def test_find_contiguity_gaps_skips_unknown_end(con):
+    con.execute("""
+        CREATE TABLE t AS SELECT * FROM (VALUES
+            ('a', TIMESTAMP '2026-01-01 00:00:00', CAST(NULL AS TIMESTAMP)),
+            ('b', TIMESTAMP '2026-01-01 00:15:00', CAST(NULL AS TIMESTAMP))
+        ) AS x(file, start_ts, end_ts)
+    """)
+    reports = find_contiguity_gaps(
+        con, "t", group_cols=[], min_gap=timedelta(seconds=0), max_gap=timedelta(seconds=1)
+    )
+    assert len(reports) == 1
+    assert reports[0].breaks == []

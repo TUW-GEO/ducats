@@ -131,7 +131,7 @@ def find_contiguity_gaps(
 
         breaks = []
         for end_ts, next_start, file, next_file in rows:
-            if next_start is None:
+            if next_start is None or end_ts is None:
                 continue
             delta = next_start - end_ts
             if min_gap <= delta <= max_gap:

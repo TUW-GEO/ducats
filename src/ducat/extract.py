@@ -28,18 +28,18 @@ class RegexExtractor:
             for name, idx in self._groupindex.items()
             if name not in ("start", "end")
         ]
-        start_expr = f"regexp_extract(file, '{self.pattern}', {self._groupindex['start']})"
+        start_expr = f"strptime(regexp_extract(file, '{self.pattern}', {self._groupindex['start']}), '{self.ts_format}')"
         end_idx = self._groupindex.get("end")
         end_expr = (
-            start_expr
+            "CAST(NULL AS TIMESTAMP)"
             if end_idx is None
-            else f"regexp_extract(file, '{self.pattern}', {end_idx})"
+            else f"strptime(regexp_extract(file, '{self.pattern}', {end_idx}), '{self.ts_format}')"
         )
         select_cols = ", ".join([
             "file",
             *group_exprs,
-            f"strptime({start_expr}, '{self.ts_format}') AS start_ts",
-            f"strptime({end_expr}, '{self.ts_format}') AS end_ts",
+            f"{start_expr} AS start_ts",
+            f"{end_expr} AS end_ts",
         ])
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE items AS
