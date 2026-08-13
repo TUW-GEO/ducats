@@ -18,8 +18,10 @@ the plain `duckdb` CLI.
 
 ## Quickstart
 
+Register a product (see [Plugging in a new product](#plugging-in-a-new-product) below), then:
+
 ```bash
-uv run ducat sync --products-module ducat.examples.ascat --catalog-path /data/catalog.duckdb
+uv run ducat sync --products-module myproject.gap_products --catalog-path /data/catalog.duckdb
 uv run ducat status --catalog-path /data/catalog.duckdb
 ```
 
@@ -28,17 +30,17 @@ Then just query:
 ```bash
 # which file covers this instant?
 uv run ducat query --catalog-path /data/catalog.duckdb --sql \
-  "SELECT file FROM resample WHERE sat='B' AND start_ts <= '2026-03-24 10:00:00' AND end_ts >= '2026-03-24 10:00:00'"
+  "SELECT file FROM my_hourly_files WHERE start_ts <= '2026-03-24 10:00:00' AND end_ts >= '2026-03-24 10:00:00'"
 
-# which METOP-B files fall in any January?
+# which files fall in any January?
 uv run ducat query --catalog-path /data/catalog.duckdb --sql \
-  "SELECT file FROM resample WHERE sat='B' AND month(start_ts) = 1"
+  "SELECT file FROM my_hourly_files WHERE month(start_ts) = 1"
 ```
 
 Or skip the CLI and open the file directly — it's a normal DuckDB database:
 
 ```bash
-duckdb /data/catalog.duckdb -c "SELECT file FROM resample WHERE sat='B' AND month(start_ts) = 1"
+duckdb /data/catalog.duckdb -c "SELECT file FROM my_hourly_files WHERE month(start_ts) = 1"
 ```
 
 ## Two things worth a real function
@@ -54,11 +56,11 @@ over ordered intervals), so `ducat.queries` provides them:
 | `find_contiguity_gaps` | files are variable-length intervals that should chain end-to-start (e.g. orbit swaths) | adjacent pairs whose `next.start - this.end` falls outside `[min_gap, max_gap]` |
 
 ```bash
-uv run ducat gaps --catalog-path /data/catalog.duckdb --table resample \
-  --group-cols sat,res --mode grid --bucket 1h
+uv run ducat gaps --catalog-path /data/catalog.duckdb --table my_hourly_files \
+  --mode grid --bucket 1h
 
-uv run ducat gaps --catalog-path /data/catalog.duckdb --table raw \
-  --group-cols sat --mode contiguity --min-gap 0s --max-gap 1s
+uv run ducat gaps --catalog-path /data/catalog.duckdb --table my_hourly_files \
+  --mode contiguity --min-gap 0s --max-gap 1h
 ```
 
 ## Plugging in a new product
@@ -124,11 +126,11 @@ the `fields` schema changes, delete the cache file to force a rebuild.
 
 ```python
 from ducat.catalog import open_catalog, sync_product
-from ducat.examples.ascat import RESAMPLE
+from myproject.gap_products import my_hourly_files  # a ProductConfig you registered
 
 con = open_catalog("/data/catalog.duckdb")  # omit the path for in-memory, throwaway
-sync_product(con, RESAMPLE)                  # (re)builds the `resample` table to match disk
-con.sql("SELECT count(*) FROM resample WHERE sat = 'B'").show()
+sync_product(con, my_hourly_files)
+con.sql("SELECT count(*) FROM my_hourly_files").show()
 ```
 
 `sync_product` always leaves the table matching the current glob — files
@@ -157,8 +159,11 @@ scraping printed text.
 
 ## Examples
 
-`ducat/examples/ascat.py` has two complete, real-world product
-definitions — read it as a template.
+Product-specific config (filename patterns, group wiring, contiguity
+tolerances) lives in the consuming repo, not ducat. For a real-world
+example, see
+[`ascat_szf.yaml`](https://git.geo.tuwien.ac.at/rs/developments/eumdac-store/-/blob/main/examples/ascat_szf.yaml)
+in [eumdac-store](https://git.geo.tuwien.ac.at/rs/developments/eumdac-store).
 
 ## Development
 

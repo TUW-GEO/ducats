@@ -1,6 +1,3 @@
-"""Text rendering for ducat.queries results. Kept separate from
-queries.py so the computation stays testable without capturing stdout."""
-
 from __future__ import annotations
 
 from .queries import ContiguityReport, GridGapReport

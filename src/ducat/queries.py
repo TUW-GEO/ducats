@@ -1,27 +1,3 @@
-"""Reusable computed queries against a synced catalog table.
-
-Most temporal questions ("which file covers 2026-03-24 19:30", "which
-METOP-B files fall in any January") are a one-line ``WHERE`` clause once
-you have a synced table — just write the SQL (see the README's Querying
-section for examples). This module only holds queries with enough actual
-logic behind them (window functions, gap-filling a generated series) that
-you'd rather not rederive by hand each time:
-
-- ``find_grid_gaps``: fixed-size buckets expected at a regular cadence
-  (e.g. one file per UTC hour). A gap is a bucket with zero files.
-- ``find_contiguity_gaps``: variable-length intervals that should chain
-  end-to-start (e.g. orbit swaths). A break is any adjacency where the
-  next interval's start falls outside ``[min_gap, max_gap]`` of the
-  previous interval's end — below ``min_gap`` is an overlap, above
-  ``max_gap`` is a gap.
-
-Both take a plain table name, not a product — they work against any table
-shaped ``file, <group_cols...>, start_ts, end_ts``, whether that's a
-catalog table from ``ducat.catalog`` or something you built yourself.
-Pure computation: they return dataclasses, not text — see ``ducat.report``
-for turning results into printable output.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -138,10 +114,6 @@ def find_contiguity_gaps(
     min_gap: timedelta,
     max_gap: timedelta,
 ) -> list[ContiguityReport]:
-    """Flag adjacent items whose delta (next.start - this.end) falls outside
-    ``[min_gap, max_gap]``. delta < min_gap is an overlap, delta > max_gap
-    is a gap.
-    """
     reports = []
     for values in _distinct_groups(con, table, group_cols):
         where, params = _group_where(group_cols, values)

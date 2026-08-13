@@ -60,7 +60,6 @@ def test_catalog_persists_across_connections(tmp_path: Path):
     sync_product(con1, product)
     con1.close()
 
-    # Fresh connection, same file, no sync call — table should already be there.
     con2 = open_catalog(db_path)
     assert con2.execute("SELECT count(*) FROM widgets").fetchone()[0] == 1
     con2.close()

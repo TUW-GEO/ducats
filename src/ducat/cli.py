@@ -1,21 +1,3 @@
-"""``ducat`` command-line entry point.
-
-Four subcommands:
-
-- ``sync``   — bring a product's catalog table up to date with disk.
-- ``query``  — run arbitrary SQL against a catalog. This is the main way
-  you're meant to answer temporal questions ("what covers this date",
-  "which METOP-B files fall in any January") — see the README, there's no
-  subcommand for each one.
-- ``gaps``   — the two computed queries from ``ducat.queries`` that are
-  more than a one-line WHERE clause (fixed-cadence gaps, interval
-  contiguity breaks).
-- ``status`` — when was each product last synced, and how many rows.
-
-Products aren't auto-discovered — pass ``--products-module`` (repeatable)
-to import the module(s) that register them via ``register_product()``.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -52,7 +34,7 @@ def _add_products_module_arg(p: argparse.ArgumentParser) -> None:
         default=[],
         metavar="MODULE",
         help="Dotted import path of a module that registers ProductConfig(s) via "
-             "register_product(); repeatable. e.g. ducat.examples.ascat",
+             "register_product(); repeatable. e.g. myproject.products",
     )
 
 
@@ -104,7 +86,16 @@ def _cmd_gaps(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="ducat", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="ducat",
+        description="Sync a DuckDB catalog of file coverage from disk, then query it "
+                    "with plain SQL. Products aren't auto-discovered — pass "
+                    "--products-module (repeatable) to import module(s) that register "
+                    "them via register_product(). Temporal questions (what covers this "
+                    "date, which files fall in any January) are plain SQL against a "
+                    "synced table — there's no subcommand per question.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_sync = sub.add_parser("sync", help="Sync a product's (or all registered products') catalog table with disk")
