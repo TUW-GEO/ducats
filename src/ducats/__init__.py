@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Copyright (c) 2026 TU Wien
+# SPDX-FileContributor: For a full list of authors, see the AUTHORS file.
+
 from .catalog import open_catalog, sync_product, sync_products, sync_status
 from .extract import Extractor, PythonExtractor, RegexExtractor
 from .queries import (
