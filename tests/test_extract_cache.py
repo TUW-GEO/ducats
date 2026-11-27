@@ -2,7 +2,7 @@ from pathlib import Path
 
 import duckdb
 
-from ducat.extract import PythonExtractor
+from ducats.extract import PythonExtractor
 
 
 def test_python_extractor_cache_skips_seen_files(tmp_path: Path):

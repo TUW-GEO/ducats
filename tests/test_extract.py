@@ -4,7 +4,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from ducat.extract import PythonExtractor, RegexExtractor
+from ducats.extract import PythonExtractor, RegexExtractor
 
 
 def _assert_items_shape(con: duckdb.DuckDBPyConnection, expected_cols: list[str]) -> None:

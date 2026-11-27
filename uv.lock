@@ -12,7 +12,7 @@ wheels = [
 ]
 
 [[package]]
-name = "ducat"
+name = "ducats"
 source = { editable = "." }
 dependencies = [
     { name = "duckdb" },

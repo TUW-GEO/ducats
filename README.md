@@ -1,4 +1,4 @@
-# ducat
+# ducats
 
 Maintains a DuckDB catalog of file coverage — sat/product columns + a
 start/end timestamp per file — kept in sync with what's actually on disk.
@@ -16,24 +16,33 @@ is fast and the resulting table is small — cheap enough to keep on disk and
 query directly, from this package, another Python process, a notebook, or
 the plain `duckdb` CLI.
 
+## Install
+
+```bash
+pip install ducats
+```
+
+(Formerly `ducat`; renamed because that name is taken on PyPI. The import
+package and the CLI are `ducats` too.)
+
 ## Quickstart
 
 Register a product (see [Plugging in a new product](#plugging-in-a-new-product) below), then:
 
 ```bash
-uv run ducat sync --products-module myproject.gap_products --catalog-path /data/catalog.duckdb
-uv run ducat status --catalog-path /data/catalog.duckdb
+uv run ducats sync --products-module myproject.gap_products --catalog-path /data/catalog.duckdb
+uv run ducats status --catalog-path /data/catalog.duckdb
 ```
 
 Then just query:
 
 ```bash
 # which file covers this instant?
-uv run ducat query --catalog-path /data/catalog.duckdb --sql \
+uv run ducats query --catalog-path /data/catalog.duckdb --sql \
   "SELECT file FROM my_hourly_files WHERE start_ts <= '2026-03-24 10:00:00' AND end_ts >= '2026-03-24 10:00:00'"
 
 # which files fall in any January?
-uv run ducat query --catalog-path /data/catalog.duckdb --sql \
+uv run ducats query --catalog-path /data/catalog.duckdb --sql \
   "SELECT file FROM my_hourly_files WHERE month(start_ts) = 1"
 ```
 
@@ -48,7 +57,7 @@ duckdb /data/catalog.duckdb -c "SELECT file FROM my_hourly_files WHERE month(sta
 Most questions are a one-line `WHERE` clause once a table's synced — not
 worth wrapping. Two aren't, because they involve real computation (a
 generated series anti-joined against what's present, or a window function
-over ordered intervals), so `ducat.queries` provides them:
+over ordered intervals), so `ducats.queries` provides them:
 
 | query | for archives where... | flags... |
 |---|---|---|
@@ -56,10 +65,10 @@ over ordered intervals), so `ducat.queries` provides them:
 | `find_contiguity_gaps` | files are variable-length intervals that should chain end-to-start (e.g. orbit swaths) | adjacent pairs whose `next.start - this.end` falls outside `[min_gap, max_gap]` |
 
 ```bash
-uv run ducat gaps --catalog-path /data/catalog.duckdb --table my_hourly_files \
+uv run ducats gaps --catalog-path /data/catalog.duckdb --table my_hourly_files \
   --mode grid --bucket 1h
 
-uv run ducat gaps --catalog-path /data/catalog.duckdb --table my_hourly_files \
+uv run ducats gaps --catalog-path /data/catalog.duckdb --table my_hourly_files \
   --mode contiguity --min-gap 0s --max-gap 1h
 ```
 
@@ -69,8 +78,8 @@ A product is a `ProductConfig`: where its files live, an `Extractor` that
 reads group columns + a start/end timestamp out of each file.
 
 ```python
-from ducat.extract import RegexExtractor
-from ducat.registry import ProductConfig, register_product
+from ducats.extract import RegexExtractor
+from ducats.registry import ProductConfig, register_product
 
 register_product(ProductConfig(
     name="my_hourly_files",
@@ -89,7 +98,7 @@ register_product(ProductConfig(
 Put that in a module (say `myproject/gap_products.py`) and run:
 
 ```bash
-uv run ducat sync --products-module myproject.gap_products --catalog-path /data/catalog.duckdb
+uv run ducats sync --products-module myproject.gap_products --catalog-path /data/catalog.duckdb
 ```
 
 Nothing is auto-discovered — a product only exists in a given run if its
@@ -107,7 +116,7 @@ unrelated code.
   that opens one file and returns a `STRUCT` of the fields you need; DuckDB
   calls it once per row. Slower (one file open per matched file) but the
   same shape comes out, so nothing downstream cares. See the docstring in
-  `ducat/extract.py` for a worked example.
+  `ducats/extract.py` for a worked example.
 
 Either extractor just needs to leave a temp table named `items` with
 columns `file, <group_cols...>, start_ts, end_ts` — write your own if
@@ -122,10 +131,10 @@ the `fields` schema changes, delete the cache file to force a rebuild.
 
 ## Catalog persistence
 
-`ducat.catalog` is the sync layer:
+`ducats.catalog` is the sync layer:
 
 ```python
-from ducat.catalog import open_catalog, sync_product
+from ducats.catalog import open_catalog, sync_product
 from myproject.gap_products import my_hourly_files  # a ProductConfig you registered
 
 con = open_catalog("/data/catalog.duckdb")  # omit the path for in-memory, throwaway
@@ -144,15 +153,15 @@ package at all.
 
 ```python
 from datetime import timedelta
-from ducat.queries import find_grid_gaps
-from ducat.report import format_grid_reports
+from ducats.queries import find_grid_gaps
+from ducats.report import format_grid_reports
 
 reports = find_grid_gaps(con, "resample", group_cols=["sat", "res"], bucket=timedelta(hours=1))
 print(format_grid_reports(reports))
 ```
 
 `find_grid_gaps`/`find_contiguity_gaps` return dataclasses
-(`GridGapReport`/`ContiguityReport`), not text — `ducat.report` is a
+(`GridGapReport`/`ContiguityReport`), not text — `ducats.report` is a
 separate, optional formatting layer, so you can consume the structured
 results directly (e.g. to page on-call, or feed a dashboard) without
 scraping printed text.
@@ -160,10 +169,10 @@ scraping printed text.
 ## Examples
 
 Product-specific config (filename patterns, group wiring, contiguity
-tolerances) lives in the consuming repo, not ducat. For a real-world
+tolerances) lives in the consuming repo, not ducats. For a real-world
 example, see
-[`ascat_szf.yaml`](https://git.geo.tuwien.ac.at/rs/developments/eumdac-store/-/blob/main/examples/ascat_szf.yaml)
-in [eumdac-store](https://git.geo.tuwien.ac.at/rs/developments/eumdac-store).
+[`ascat_szf.yaml`](https://github.com/TUW-GEO/eumdac-store/blob/main/examples/ascat_szf.yaml)
+in [eumdac-store](https://github.com/TUW-GEO/eumdac-store).
 
 ## Development
 

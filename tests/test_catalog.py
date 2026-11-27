@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from ducat.catalog import open_catalog, sync_product, sync_status
-from ducat.extract import RegexExtractor
-from ducat.registry import ProductConfig
+from ducats.catalog import open_catalog, sync_product, sync_status
+from ducats.extract import RegexExtractor
+from ducats.registry import ProductConfig
 
 
 def _make_product(data_dir: Path) -> ProductConfig:

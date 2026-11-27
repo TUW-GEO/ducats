@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 import duckdb
 import pytest
 
-from ducat.queries import find_contiguity_gaps, find_grid_gaps
+from ducats.queries import find_contiguity_gaps, find_grid_gaps
 
 
 @pytest.fixture

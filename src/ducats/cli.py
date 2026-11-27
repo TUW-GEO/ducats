@@ -87,7 +87,7 @@ def _cmd_gaps(args: argparse.Namespace) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="ducat",
+        prog="ducats",
         description="Sync a DuckDB catalog of file coverage from disk, then query it "
                     "with plain SQL. Products aren't auto-discovered — pass "
                     "--products-module (repeatable) to import module(s) that register "
