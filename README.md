@@ -55,11 +55,17 @@ Runs any SQL against the catalog and prints up to `--max-rows` rows (default
 Two checks, per group in `--group-cols` (e.g. `sat`), or over the whole table:
 
 ```bash
-ducats gaps --catalog-path catalog.duckdb --table my_files --mode grid --bucket 1h
+ducats gaps --catalog-path catalog.duckdb --table my_files --mode coverage --bucket 1h --tolerance 5s
 ```
 
-`grid` is for files at a fixed cadence: it reports every `--bucket`-sized
-interval between the first and last file that has no file starting in it.
+`coverage` splits time into `--bucket`-sized buckets (aligned to 1970-01-01)
+from the first file to the last and checks each against the union of the
+files' `[start_ts, end_ts]`. A bucket is *covered* if the files span all of
+it, *missing* if no file overlaps it, and *partial* otherwise; it reports the
+missing and partial ones. `--tolerance` (default 0s) ignores breaks between
+files and shortfalls at a bucket's edges up to that length; time stamps like
+`10:00:00`–`10:59:59` need at least 1s. A file without `end_ts` covers the
+bucket it starts in.
 
 ```bash
 ducats gaps --catalog-path catalog.duckdb --table my_files --group-cols sat \
@@ -71,8 +77,9 @@ orbit segments): it reports each pair of consecutive files where the next
 `start_ts` minus this `end_ts` is below `--min-gap` (overlap) or above
 `--max-gap` (gap). Files without an `end_ts` are skipped.
 
-From Python: `ducats.queries.find_grid_gaps` and `find_contiguity_gaps`
-return dataclasses; `ducats.report` formats them as text.
+From Python: `ducats.queries.find_coverage_gaps` and `find_contiguity_gaps`
+return dataclasses (`CoverageReport.covered()` lists the covered buckets);
+`ducats.report` formats them as text.
 
 ## Extractors
 

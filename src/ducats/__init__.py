@@ -7,12 +7,12 @@ from .extract import Extractor, PythonExtractor, RegexExtractor
 from .queries import (
     ContiguityBreak,
     ContiguityReport,
-    GridGapReport,
+    CoverageReport,
     find_contiguity_gaps,
-    find_grid_gaps,
+    find_coverage_gaps,
 )
 from .registry import PRODUCTS, ProductConfig, register_product
-from .report import format_contiguity_reports, format_grid_reports
+from .report import format_contiguity_reports, format_coverage_reports
 
 __all__ = [
     "open_catalog",
@@ -24,12 +24,12 @@ __all__ = [
     "RegexExtractor",
     "ContiguityBreak",
     "ContiguityReport",
-    "GridGapReport",
+    "CoverageReport",
     "find_contiguity_gaps",
-    "find_grid_gaps",
+    "find_coverage_gaps",
     "PRODUCTS",
     "ProductConfig",
     "register_product",
     "format_contiguity_reports",
-    "format_grid_reports",
+    "format_coverage_reports",
 ]

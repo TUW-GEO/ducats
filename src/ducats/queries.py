@@ -11,10 +11,6 @@ from typing import Literal
 import duckdb
 
 
-def _group_by_clause(group_cols: list[str]) -> str:
-    return ", ".join(group_cols) if group_cols else "1"
-
-
 def _distinct_groups(con: duckdb.DuckDBPyConnection, table: str, group_cols: list[str]) -> list[tuple]:
     if not group_cols:
         return [()]
@@ -29,68 +25,124 @@ def _group_where(group_cols: list[str], values: tuple) -> tuple[str, list]:
     return f"WHERE {clause}", list(values)
 
 
+_EPOCH = datetime(1970, 1, 1)
+
+
 @dataclass(frozen=True)
-class GridGapReport:
+class CoverageReport:
+    """Which buckets of one group are covered by its files.
+
+    Buckets are ``[b, b + bucket)``, aligned to 1970-01-01, from the first file's
+    bucket to the last one's. Ranges are inclusive pairs of bucket starts.
+    """
+
     group: tuple
     range_start: datetime
     range_end: datetime
-    present: int
-    expected: int
     bucket: timedelta
+    covered_count: int
+    expected: int
     missing_ranges: list[tuple[datetime, datetime]] = field(default_factory=list)
+    partial_ranges: list[tuple[datetime, datetime]] = field(default_factory=list)
 
     @property
     def missing_count(self) -> int:
-        return sum(int((end - start) / self.bucket) + 1 for start, end in self.missing_ranges)
+        return _count(self.missing_ranges, self.bucket)
+
+    @property
+    def partial_count(self) -> int:
+        return _count(self.partial_ranges, self.bucket)
+
+    def covered(self) -> list[datetime]:
+        """The covered buckets' starts."""
+        gaps = {b for r in (*self.missing_ranges, *self.partial_ranges) for b in _expand(r, self.bucket)}
+        return [b for b in _expand((self.range_start, self.range_end), self.bucket) if b not in gaps]
 
 
-def find_grid_gaps(
+def find_coverage_gaps(
     con: duckdb.DuckDBPyConnection,
     table: str,
     group_cols: list[str],
     bucket: timedelta,
-) -> list[GridGapReport]:
-    con.execute(f"""
-        CREATE OR REPLACE TEMP TABLE _buckets AS
-        SELECT DISTINCT {_group_by_clause(group_cols)},
-               time_bucket(INTERVAL '{int(bucket.total_seconds())} seconds', start_ts) AS bucket
-        FROM {table}
-    """)
+    tolerance: timedelta = timedelta(0),
+) -> list[CoverageReport]:
+    """Buckets not fully covered by the union of each group's ``[start_ts, end_ts]``.
 
+    A bucket is covered when one stretch of files spans it, missing when files
+    overlap it by no more than ``tolerance``, and partial otherwise. Breaks between
+    files and shortfalls at a bucket's edges of up to ``tolerance`` are ignored, e.g.
+    1 s for files that end at 10:59:59 and the next starting at 11:00:00. A file
+    without ``end_ts`` covers the bucket it starts in.
+    """
     reports = []
     for values in _distinct_groups(con, table, group_cols):
         where, params = _group_where(group_cols, values)
-        lo, hi, present = con.execute(
-            f"SELECT min(bucket), max(bucket), count(*) FROM _buckets {where}", params
-        ).fetchone()
-
-        group_filter = (" AND " + " AND ".join(f"b.{c} = ?" for c in group_cols)) if group_cols else ""
-        gap_rows = con.execute(
-            f"""
-            WITH expected AS (
-                SELECT unnest(generate_series(?, ?, INTERVAL '{int(bucket.total_seconds())} seconds')) AS bucket
-            )
-            SELECT e.bucket
-            FROM expected e
-            LEFT JOIN _buckets b ON b.bucket = e.bucket {group_filter}
-            WHERE b.bucket IS NULL
-            ORDER BY e.bucket
-            """,
-            [lo, hi, *values],
+        rows = con.execute(
+            f"SELECT start_ts, end_ts FROM {table} {where} ORDER BY start_ts", params
         ).fetchall()
-        gap_ts = [row[0] for row in gap_rows]
+        intervals = []
+        for start, end in rows:
+            if start is None:
+                continue
+            if end is None:
+                start = _floor(start, bucket)
+                end = start + bucket
+            intervals.append((start, max(start, end)))
+        if not intervals:
+            continue
 
-        expected_n = int((hi - lo) / bucket) + 1
-        reports.append(GridGapReport(
+        # merge into stretches whose breaks are at most `tolerance`
+        stretches = [list(intervals[0])]
+        for start, end in intervals[1:]:
+            if start <= stretches[-1][1] + tolerance:
+                stretches[-1][1] = max(stretches[-1][1], end)
+            else:
+                stretches.append([start, end])
+
+        status: dict[datetime, str] = {}
+        for start, end in stretches:
+            b = _floor(start, bucket)
+            while b < end:
+                b_end = b + bucket
+                if start <= b + tolerance and end >= b_end - tolerance:
+                    status[b] = "covered"
+                elif min(end, b_end) - max(start, b) > tolerance and status.get(b) != "covered":
+                    status[b] = "partial"
+                b = b_end
+
+        if not status:
+            continue
+        lo, hi = min(status), max(status)
+        everything = _expand((lo, hi), bucket)
+        missing = [b for b in everything if b not in status]
+        partial = [b for b in everything if status.get(b) == "partial"]
+        reports.append(CoverageReport(
             group=values,
             range_start=lo,
             range_end=hi,
-            present=present,
-            expected=expected_n,
             bucket=bucket,
-            missing_ranges=_collapse_ranges(gap_ts, bucket),
+            covered_count=sum(1 for s in status.values() if s == "covered"),
+            expected=len(everything),
+            missing_ranges=_collapse_ranges(missing, bucket),
+            partial_ranges=_collapse_ranges(partial, bucket),
         ))
     return reports
+
+
+def _floor(t: datetime, bucket: timedelta) -> datetime:
+    return _EPOCH + ((t - _EPOCH) // bucket) * bucket
+
+
+def _expand(r: tuple[datetime, datetime], bucket: timedelta) -> list[datetime]:
+    out, b = [], r[0]
+    while b <= r[1]:
+        out.append(b)
+        b += bucket
+    return out
+
+
+def _count(ranges: list[tuple[datetime, datetime]], bucket: timedelta) -> int:
+    return sum(int((end - start) / bucket) + 1 for start, end in ranges)
 
 
 @dataclass(frozen=True)

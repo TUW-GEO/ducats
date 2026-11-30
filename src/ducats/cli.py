@@ -10,9 +10,9 @@ import re
 from datetime import timedelta
 
 from .catalog import open_catalog, sync_product, sync_status
-from .queries import find_contiguity_gaps, find_grid_gaps
+from .queries import find_contiguity_gaps, find_coverage_gaps
 from .registry import PRODUCTS
-from .report import format_contiguity_reports, format_grid_reports
+from .report import format_contiguity_reports, format_coverage_reports
 
 _DURATION_RE = re.compile(r"^(\d+)(s|m|h|d)$")
 _DURATION_UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
@@ -77,11 +77,11 @@ def _cmd_gaps(args: argparse.Namespace) -> None:
     con = open_catalog(args.catalog_path)
     group_cols = args.group_cols.split(",") if args.group_cols else []
 
-    if args.mode == "grid":
+    if args.mode == "coverage":
         if args.bucket is None:
-            raise SystemExit("--mode grid requires --bucket")
-        reports = find_grid_gaps(con, args.table, group_cols, args.bucket)
-        print(format_grid_reports(reports))
+            raise SystemExit("--mode coverage requires --bucket")
+        reports = find_coverage_gaps(con, args.table, group_cols, args.bucket, args.tolerance)
+        print(format_coverage_reports(reports))
     else:
         if args.min_gap is None or args.max_gap is None:
             raise SystemExit("--mode contiguity requires --min-gap and --max-gap")
@@ -114,12 +114,14 @@ def main(argv: list[str] | None = None) -> None:
     _add_catalog_path_arg(p_status)
     p_status.set_defaults(func=_cmd_status)
 
-    p_gaps = sub.add_parser("gaps", help="Run one of the built-in computed queries (grid or contiguity gaps)")
+    p_gaps = sub.add_parser("gaps", help="Buckets not covered by files (coverage) or breaks between consecutive files (contiguity)")
     _add_catalog_path_arg(p_gaps)
     p_gaps.add_argument("--table", required=True, help="Catalog table to check (a synced product name)")
     p_gaps.add_argument("--group-cols", default="", help="Comma-separated columns to check independently, e.g. sat,res")
-    p_gaps.add_argument("--mode", choices=["grid", "contiguity"], required=True)
-    p_gaps.add_argument("--bucket", type=_parse_duration, help="grid mode: cadence, e.g. 1h")
+    p_gaps.add_argument("--mode", choices=["coverage", "contiguity"], required=True)
+    p_gaps.add_argument("--bucket", type=_parse_duration, help="coverage mode: bucket size, e.g. 1h")
+    p_gaps.add_argument("--tolerance", type=_parse_duration, default=timedelta(0),
+                        help="coverage mode: ignore breaks and edge shortfalls up to this, e.g. 1s (default 0s)")
     p_gaps.add_argument("--min-gap", type=_parse_duration, help="contiguity mode: minimum acceptable delta, e.g. 0s")
     p_gaps.add_argument("--max-gap", type=_parse_duration, help="contiguity mode: maximum acceptable delta, e.g. 1s")
     p_gaps.set_defaults(func=_cmd_gaps)
