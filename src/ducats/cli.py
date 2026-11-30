@@ -50,7 +50,7 @@ def _cmd_sync(args: argparse.Namespace) -> None:
     _import_products_modules(args.products_module)
     products = [PRODUCTS[args.product]] if args.product else list(PRODUCTS.values())
     if not products:
-        raise SystemExit("no products registered — pass --products-module")
+        raise SystemExit("no products registered; pass --products-module")
 
     con = open_catalog(args.catalog_path)
     for product in products:
@@ -92,12 +92,8 @@ def _cmd_gaps(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="ducats",
-        description="Sync a DuckDB catalog of file coverage from disk, then query it "
-                    "with plain SQL. Products aren't auto-discovered — pass "
-                    "--products-module (repeatable) to import module(s) that register "
-                    "them via register_product(). Temporal questions (what covers this "
-                    "date, which files fall in any January) are plain SQL against a "
-                    "synced table — there's no subcommand per question.",
+        description="Sync a DuckDB catalog of files and their time coverage, then query it with SQL. "
+                    "--products-module imports the modules that register products.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -114,7 +110,7 @@ def main(argv: list[str] | None = None) -> None:
     p_query.add_argument("--max-rows", type=int, default=100, help="Cap rows printed (default 100)")
     p_query.set_defaults(func=_cmd_query)
 
-    p_status = sub.add_parser("status", help="Show last-synced time + row count per product")
+    p_status = sub.add_parser("status", help="Last sync time and row count per product")
     _add_catalog_path_arg(p_status)
     p_status.set_defaults(func=_cmd_status)
 
